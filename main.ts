@@ -884,9 +884,9 @@ function drawClock(cv: Canvas): void {
     strokeWidth: 4.5,
   });
 
-  // Left bell (ringing violently!) & Right bell (clearly visible wide right, slightly tilted/squished!)
-  drawBell(-106, -124, -0.72, 1, true, 1.0);
-  drawBell(116, -108, 0.78, 1, true, 0.94);
+  // Left bell (ringing violently!) & Right bell (clearly visible wide right, muffled under the cat's paw!)
+  drawBell(-98, -126, -0.7, 1, true, 1.0);
+  drawBell(102, -114, 0.72, 1, true, 0.92);
 
   // Clock Outer Red Casing (dynamic squash-and-stretch shout bulge!)
   const bodySdf = (x: number, y: number): number => {
@@ -902,6 +902,9 @@ function drawClock(cv: Canvas): void {
       const shade = clamp((lx + 90) / 220 + (ly + 40) / 300, 0, 1);
       let c = mixColor(hex("#FF3B30"), hex("#B8141A"), smoothstep(0.15, 0.95, shade));
       c = mixColor(c, hex("#FF8B7A"), hi * 0.54);
+      // Warm rim highlight along upper-right red casing edge
+      const rimGlow = smoothstep(-10, -2, d) * clamp(1 - Math.hypot((lx - 70) / 90, (ly + 65) / 90), 0, 1);
+      c = mixColor(c, hex("#FFB58A"), rimGlow * 0.45);
       const rim = smoothstep(-14, 0, d);
       c = mixColor(c, hex("#7D0B10"), rim * 0.45);
       return c;
@@ -937,6 +940,11 @@ function drawClock(cv: Canvas): void {
       const flush = clamp(1 - Math.hypot((lx - 10) / 95, (ly + 16) / 86), 0, 1);
       let c = mixColor(hex("#FFFDF2"), hex("#F4E4C8"), clamp((ly + 90) / 190, 0, 1));
       c = mixColor(c, hex("#FFC4B8"), (1 - flush) * 0.48);
+      // Subtle glossy vintage glass reflection arc across upper-left dial
+      const glassBand = Math.abs((lx + ly * 0.72) + 56);
+      if (glassBand < 16 && ly < 20) {
+        c = mixColor(c, hex("#FFFFFF"), (1 - glassBand / 16) * 0.24);
+      }
       const bevel = smoothstep(-10, 0, d);
       c = mixColor(c, hex("#CFA886"), bevel * 0.55);
       return c;
@@ -1078,17 +1086,25 @@ function drawClock(cv: Canvas): void {
 
 // ============================================================================
 // Layer 3B: Clock's Desperate Little Cartoon Arm Trying to Push Up Cat's Paw!
-// (Drawn AFTER cat's paw so the little straining gloved hand presses right under the paw!)
+// (Drawn AFTER cat's paw so the little straining gloved hand presses right under the forearm!)
 // ============================================================================
 
 function drawClockStrainingArm(cv: Canvas): void {
-  const [shX, shY] = fromClockLocal(118, 28);
-  const [elbX, elbY] = [392, 608];
-  const [handX, handY] = [408, 558];
+  const [shX, shY] = fromClockLocal(118, 30);
+  const [elbX, elbY] = [408, 616];
+  const [handX, handY] = [428, 566];
 
   // Bending straining rubber-hose arm
   cv.drawQuadStroke(shX, shY, elbX, elbY, handX, handY, 24, 20, INK, 20);
   cv.drawQuadStroke(shX, shY, elbX, elbY, handX, handY, 13, 10, hex("#E63229"), 20);
+
+  // Brass wrist cuff ring
+  cv.drawSDF([handX - 24, handY - 6, handX + 18, handY + 28], (x, y) =>
+    sdEllipse(x, y, handX - 5, handY + 12, 14, 7.5, -0.35), {
+    fill: () => hex("#FFD95C"),
+    strokeColor: INK,
+    strokeWidth: 4,
+  });
 
   // Straining little white cartoon glove pushing UP against the underside of the cat's giant limp arm!
   const gloveSdf = (x: number, y: number): number => {
@@ -1104,14 +1120,18 @@ function drawClockStrainingArm(cv: Canvas): void {
     return d;
   };
   cv.drawSDF([handX - 42, handY - 40, handX + 42, handY + 34], gloveSdf, {
-    fill: (x, y) => mixColor(hex("#FFFDF8"), hex("#D8DCE6"), clamp((y - (handY - 20)) / 42, 0, 1)),
+    fill: (x, y) => mixColor(hex("#FFFDF8"), hex("#D6DCE8"), clamp((y - (handY - 20)) / 42, 0, 1)),
     strokeColor: INK,
     strokeWidth: 4.5,
   });
 
-  // Little trembling effort lines around the straining elbow!
-  cv.drawQuadStroke(426, 604, 434, 614, 428, 626, 4, 2, hex("#FFE680", 0.9), 8);
-  cv.drawQuadStroke(438, 598, 448, 612, 440, 628, 3.5, 1.8, hex("#FFE680", 0.72), 8);
+  // Crisp knuckle/finger crease lines inside the straining glove
+  cv.drawQuadStroke(handX - 11, handY - 15, handX - 8, handY - 7, handX - 6, handY - 2, 3, 2, INK_SOFT, 6);
+  cv.drawQuadStroke(handX + 4, handY - 16, handX + 6, handY - 8, handX + 7, handY - 2, 3, 2, INK_SOFT, 6);
+
+  // Little trembling effort lines around the straining elbow + tiny sweat drop!
+  cv.drawQuadStroke(434, 608, 444, 618, 438, 632, 4.2, 2, hex("#FFE680", 0.92), 8);
+  cv.drawQuadStroke(448, 602, 458, 616, 450, 634, 3.6, 1.8, hex("#FFE680", 0.74), 8);
 }
 
 // ============================================================================
@@ -1119,49 +1139,57 @@ function drawClockStrainingArm(cv: Canvas): void {
 // ============================================================================
 
 function drawShockwaves(cv: Canvas): void {
-  // Dramatic wide-open sonic blast roaring straight from the screaming clock into the cat's ear & cheek!
-  const originX = 300;
-  const originY = 530;
+  // Dramatic wide-open sonic blast roaring cleanly ABOVE the cat's arm straight into its flattened left ear!
+  const originX = 310;
+  const originY = 474;
 
   const arcs: { r: number; a0: number; a1: number; w: number; col: RGBA; glow: RGBA }[] = [
-    { r: 95, a0: -0.78, a1: -0.02, w: 10, col: hex("#FFF29C"), glow: hex("#FF8A2B", 0.5) },
-    { r: 145, a0: -0.72, a1: -0.04, w: 12, col: hex("#FFD64A"), glow: hex("#FF6B2B", 0.45) },
-    { r: 200, a0: -0.64, a1: -0.06, w: 10.5, col: hex("#FFA136", 0.95), glow: hex("#FF5226", 0.38) },
-    { r: 256, a0: -0.54, a1: -0.08, w: 8, col: hex("#FFE382", 0.8), glow: hex("#FF6B2B", 0.28) },
+    { r: 84, a0: -0.82, a1: -0.06, w: 10.5, col: hex("#FFF6B3"), glow: hex("#FF8A2B", 0.55) },
+    { r: 136, a0: -0.76, a1: -0.08, w: 12.5, col: hex("#FFD64A"), glow: hex("#FF6B2B", 0.5) },
+    { r: 192, a0: -0.68, a1: -0.10, w: 11, col: hex("#FFA136", 0.96), glow: hex("#FF5226", 0.42) },
+    { r: 244, a0: -0.58, a1: -0.12, w: 8.5, col: hex("#FFE382", 0.85), glow: hex("#FF6B2B", 0.3) },
   ];
 
   for (const arc of arcs) {
     const pts: [number, number, number][] = [];
+    const inkPts: [number, number, number][] = [];
     const glowPts: [number, number, number][] = [];
     const segs = 28;
     for (let i = 0; i <= segs; i++) {
       const t = i / segs;
       const ang = lerp(arc.a0, arc.a1, t);
-      const wave = Math.sin(t * Math.PI * 5) * 4.5;
+      const wave = Math.sin(t * Math.PI * 3) * 3.2;
       const rr = arc.r + wave;
       const px = originX + Math.cos(ang) * rr;
       const py = originY + Math.sin(ang) * rr;
       const taper = Math.sin(t * Math.PI);
-      pts.push([px, py, arc.w * (0.28 + 0.72 * taper)]);
-      glowPts.push([px, py, (arc.w + 11) * (0.28 + 0.72 * taper)]);
+      const w = arc.w * (0.28 + 0.72 * taper);
+      pts.push([px, py, w]);
+      inkPts.push([px, py, w + 5.5]);
+      glowPts.push([px, py, w + 14]);
     }
     cv.drawPolyline(glowPts, arc.glow);
+    cv.drawPolyline(inkPts, { ...INK, a: 0.78 });
     cv.drawPolyline(pts, arc.col);
   }
 
+  // Sharp comic wind-blast speed lines rushing past the cat's left ear!
+  cv.drawQuadStroke(426, 368, 480, 356, 536, 354, 4.5, 1.5, hex("#FFF2B8", 0.78), 16);
+  cv.drawQuadStroke(452, 412, 496, 404, 540, 404, 4.0, 1.4, hex("#FFE08A", 0.72), 16);
+
   // Bell-clang golden starburst spikes around the free left bell!
-  const [bellX, bellY] = fromClockLocal(-110, -132);
+  const [bellX, bellY] = fromClockLocal(-104, -132);
   const burstAngles = [-2.68, -2.26, -1.82, -1.38, -3.08];
   for (let i = 0; i < burstAngles.length; i++) {
     const a = burstAngles[i];
     const r0 = 64;
-    const r1 = i % 2 === 0 ? 118 : 96;
+    const r1 = i % 2 === 0 ? 122 : 98;
     const x0 = bellX + Math.cos(a) * r0;
     const y0 = bellY + Math.sin(a) * r0;
     const x1 = bellX + Math.cos(a) * r1;
     const y1 = bellY + Math.sin(a) * r1;
-    cv.drawQuadStroke(x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5, x1, y1, 11.5, 4, INK, 8);
-    cv.drawQuadStroke(x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5, x1, y1, 6.8, 2, hex("#FFE870"), 8);
+    cv.drawQuadStroke(x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5, x1, y1, 12, 4, INK, 8);
+    cv.drawQuadStroke(x0, y0, (x0 + x1) * 0.5, (y0 + y1) * 0.5, x1, y1, 7, 2, hex("#FFE870"), 8);
   }
 
   // Stylized floating musical eighth-notes tumbling through the open blast zone (NO letters!)
@@ -1184,10 +1212,10 @@ function drawShockwaves(cv: Canvas): void {
     });
   };
 
-  drawMusicNote(348, 286, 0.96, -0.22, hex("#FFE46B"));
-  drawMusicNote(442, 330, 0.84, 0.24, hex("#FF9B42"));
-  drawMusicNote(498, 260, 0.72, -0.18, hex("#FFD257"));
-  drawMusicNote(132, 314, 0.85, -0.4, hex("#FFE46B"));
+  drawMusicNote(322, 272, 0.96, -0.24, hex("#FFE46B"));
+  drawMusicNote(418, 294, 0.84, 0.22, hex("#FF9B42"));
+  drawMusicNote(492, 244, 0.74, -0.18, hex("#FFD257"));
+  drawMusicNote(128, 308, 0.86, -0.4, hex("#FFE46B"));
 }
 
 // ============================================================================
@@ -1196,7 +1224,7 @@ function drawShockwaves(cv: Canvas): void {
 
 function drawOrangeCat(cv: Canvas): void {
   const catBase = hex("#F28E2B");
-  const catSun = hex("#FFB557");
+  const catSun = hex("#FFB85C");
   const catShade = hex("#C25A16");
   const catStripe = hex("#AE4510");
   const catCream = hex("#FFF2DA");
@@ -1241,6 +1269,10 @@ function drawOrangeCat(cv: Canvas): void {
       const headAO = clamp(1 - Math.hypot((x - 670) / 150, (y - 555) / 80), 0, 1);
       c = mixColor(c, hex("#8F3B0E"), headAO * 0.45);
 
+      // Warm golden sunlight rim highlight along upper back contour
+      const topRim = smoothstep(-14, -2, d) * smoothstep(620, 490, y) * smoothstep(660, 860, x);
+      c = mixColor(c, hex("#FFE8A6"), topRim * 0.55);
+
       c = mixColor(c, catShade, smoothstep(-14, 0, d) * 0.25);
       return c;
     },
@@ -1248,23 +1280,34 @@ function drawOrangeCat(cv: Canvas): void {
     strokeWidth: 7,
   });
 
-  // 2. Cat's Right Rear Paw peeking lazily at bottom-right
+  // 2. Cat's Right Rear Paw peeking lazily at bottom-right (with contact shadow + cute toe lines!)
+  cv.drawSDF([846, 738, 976, 796], (x, y) => sdEllipse(x, y, 910, 768, 54, 18, -0.1), {
+    fill: (x, y, d) => rgb(14, 34, 46, smoothstep(6, -16, d) * 0.45),
+    aa: 8,
+  });
   cv.drawSDF([840, 690, 980, 790], (x, y) => sdEllipse(x, y, 908, 740, 56, 33, -0.18), {
-    fill: (x, y) => mixColor(catSun, catCream, smoothstep(880, 945, x)),
+    fill: (x, y, d) => {
+      let c = mixColor(catSun, catCream, smoothstep(875, 938, x));
+      c = mixColor(c, catShade, smoothstep(-10, 0, d) * 0.22);
+      return c;
+    },
     strokeColor: INK,
     strokeWidth: 6,
   });
+  // Cute rear paw toe crease lines
+  cv.drawQuadStroke(930, 734, 942, 736, 952, 740, 4, 2.5, INK, 8);
+  cv.drawQuadStroke(922, 750, 934, 752, 946, 756, 4, 2.5, INK, 8);
 
-  // 3. THE ULTIMATE GAG — Cat's Lazy Outstretched Front Paw Effortlessly Pressing Down the Alarm Clock's Snooze Button!
-  // Emerges cleanly from the cat's LOWER chest/shoulder (x=556, y=628) — ZERO overlap with the cat's face!
-  const [snoozeX, snoozeY] = fromClockLocal(4, -148);
+  // 3. THE ULTIMATE GAG — Cat's Chubby Lazy Front Paw Effortlessly Muffling the Clock's RIGHT BELL!
+  // Shorter, chubbier, anatomically adorable proportion; leaves BOTH the center snooze/hammer AND the bottom rim of the right bell clearly visible!
+  const [bellTopX, bellTopY] = fromClockLocal(98, -138);
   const armSdf = (x: number, y: number): number => {
-    const upper = sdCapsule(x, y, 564, 628, 444, 548, 38, 32);
-    const forearm = sdCapsule(x, y, 444, 548, snoozeX + 18, snoozeY + 8, 32, 30);
-    const pawPad = sdEllipse(x, y, snoozeX - 6, snoozeY + 6, 44, 28, 0.22);
-    const toe1 = sdCircle(x, y, snoozeX - 42, snoozeY + 12, 16);
-    const toe2 = sdCircle(x, y, snoozeX - 24, snoozeY + 22, 16);
-    const toe3 = sdCircle(x, y, snoozeX - 2, snoozeY + 24, 15.5);
+    const upper = sdCapsule(x, y, 572, 626, 468, 562, 40, 34);
+    const forearm = sdCapsule(x, y, 468, 562, bellTopX + 26, bellTopY + 12, 34, 31);
+    const pawPad = sdEllipse(x, y, bellTopX + 2, bellTopY + 10, 44, 28, 0.28);
+    const toe1 = sdCircle(x, y, bellTopX - 34, bellTopY + 14, 16);
+    const toe2 = sdCircle(x, y, bellTopX - 16, bellTopY + 25, 16);
+    const toe3 = sdCircle(x, y, bellTopX + 6, bellTopY + 28, 15.5);
     let d = smin(upper, forearm, 26);
     d = smin(d, pawPad, 16);
     d = smin(d, toe1, 8);
@@ -1273,19 +1316,19 @@ function drawOrangeCat(cv: Canvas): void {
     return d;
   };
 
-  cv.drawSDF([170, 390, 625, 690], armSdf, {
+  cv.drawSDF([260, 400, 630, 690], armSdf, {
     fill: (x, y, d) => {
       const topSun = clamp(1 - (y - 430) / 210, 0, 1);
-      let c = mixColor(catBase, catSun, topSun * 0.56);
-      // Tabby stripes across forearm
-      const st = Math.sin((x + y * 0.9) * 0.07);
-      if (st > 0.52 && x > snoozeX + 30) {
+      let c = mixColor(catBase, catSun, topSun * 0.58);
+      // Tabby stripes across chubby forearm
+      const st = Math.sin((x + y * 0.85) * 0.072);
+      if (st > 0.52 && x > bellTopX + 34) {
         c = mixColor(c, catStripe, smoothstep(0.52, 0.78, st) * 0.76);
       }
       // Creamy white sock paw tip!
-      const pawDist = Math.hypot(x - (snoozeX - 8), y - (snoozeY + 10));
-      if (pawDist < 66) {
-        c = mixColor(c, catCream, smoothstep(66, 44, pawDist));
+      const pawDist = Math.hypot(x - (bellTopX - 4), y - (bellTopY + 12));
+      if (pawDist < 64) {
+        c = mixColor(c, catCream, smoothstep(64, 42, pawDist));
       }
       c = mixColor(c, catShade, smoothstep(-10, 0, d) * 0.24);
       return c;
@@ -1294,23 +1337,23 @@ function drawOrangeCat(cv: Canvas): void {
     strokeWidth: 6.5,
   });
 
-  // Cute pink toe-bean peek under the snoozing paw!
-  cv.drawSDF([snoozeX - 58, snoozeY + 2, snoozeX - 26, snoozeY + 30], (x, y) =>
-    sdEllipse(x, y, snoozeX - 42, snoozeY + 16, 9.5, 6.8, 0.35), {
+  // Cute pink toe-bean peek under the snoozing/muffling paw!
+  cv.drawSDF([bellTopX - 50, bellTopY + 4, bellTopX - 18, bellTopY + 32], (x, y) =>
+    sdEllipse(x, y, bellTopX - 34, bellTopY + 18, 9.5, 6.8, 0.35), {
     fill: () => hex("#FF9CAA"),
     strokeColor: INK,
     strokeWidth: 3,
   });
-  cv.drawSDF([snoozeX - 40, snoozeY + 12, snoozeX - 6, snoozeY + 38], (x, y) =>
-    sdEllipse(x, y, snoozeX - 23, snoozeY + 25, 9.5, 6.8, 0.2), {
+  cv.drawSDF([bellTopX - 32, bellTopY + 14, bellTopX + 2, bellTopY + 40], (x, y) =>
+    sdEllipse(x, y, bellTopX - 15, bellTopY + 28, 9.5, 6.8, 0.22), {
     fill: () => hex("#FF9CAA"),
     strokeColor: INK,
     strokeWidth: 3,
   });
 
-  // Little downward "effortless press" motion tick arcs right above the snoozing paw!
-  cv.drawQuadStroke(snoozeX - 24, snoozeY - 38, snoozeX - 18, snoozeY - 28, snoozeX - 12, snoozeY - 18, 4.5, 2, hex("#FFF2D6", 0.8), 8);
-  cv.drawQuadStroke(snoozeX + 6, snoozeY - 40, snoozeX + 8, snoozeY - 30, snoozeX + 10, snoozeY - 20, 4.5, 2, hex("#FFF2D6", 0.8), 8);
+  // Little downward "effortless squish/muffle" motion tick lines right above the lazy paw!
+  cv.drawQuadStroke(bellTopX - 16, bellTopY - 36, bellTopX - 10, bellTopY - 26, bellTopX - 4, bellTopY - 16, 4.2, 1.8, hex("#FFF2D6", 0.82), 8);
+  cv.drawQuadStroke(bellTopX + 14, bellTopY - 34, bellTopX + 16, bellTopY - 24, bellTopX + 18, bellTopY - 14, 4.2, 1.8, hex("#FFF2D6", 0.82), 8);
 
   // 4. Cat's Head (Positioned cleanly at headCX=676, headCY=492 — 100% UNOBSTRUCTED!)
   const headCX = 676;
@@ -1339,9 +1382,9 @@ function drawOrangeCat(cv: Canvas): void {
       roundRadius: 6,
     },
   );
-  // Little wind-flutter motion flicks behind the flattened left ear!
-  cv.drawQuadStroke(514, 378, 526, 366, 542, 362, 3.8, 1.5, hex("#FFE799", 0.82), 10);
-  cv.drawQuadStroke(506, 394, 520, 384, 534, 380, 3.2, 1.2, hex("#FFE799", 0.65), 10);
+  // Crisp wind-flutter motion flicks behind the flattened left ear!
+  cv.drawQuadStroke(512, 378, 526, 366, 544, 362, 4, 1.5, hex("#FFE799", 0.85), 10);
+  cv.drawQuadStroke(504, 394, 520, 384, 536, 380, 3.4, 1.2, hex("#FFE799", 0.68), 10);
 
   // Right Ear (cozy upright ear, tucked snugly under the cat's fluffy striped tail-earmuff!)
   const rightEarVerts: [number, number][] = [
@@ -1367,12 +1410,11 @@ function drawOrangeCat(cv: Canvas): void {
     },
   );
 
-  // Head main shape: plush round cranium + extra-squishy cheeks + wind-ruffled left cheek tufts!
+  // Head main shape: plush round cranium + extra-squishy cheeks + wind-ruffled cheek tufts!
   const headSdf = (x: number, y: number): number => {
     const cranium = sdEllipse(x, y, headCX, headCY - 6, 134, 114, 0.06);
     const cheekL = sdEllipse(x, y, headCX - 68, headCY + 30, 74, 58, -0.1);
     const cheekR = sdEllipse(x, y, headCX + 70, headCY + 34, 74, 58, 0.14);
-    // Cute subtle fur cheek tufts on outer cheeks
     const tuftL = sdEllipse(x, y, headCX - 128, headCY + 24, 24, 12, -0.35);
     const tuftR = sdEllipse(x, y, headCX + 132, headCY + 32, 22, 12, 0.3);
     let d = smin(cranium, cheekL, 30);
@@ -1423,6 +1465,10 @@ function drawOrangeCat(cv: Canvas): void {
       const blushR = clamp(1 - Math.hypot((x - (headCX + 68)) / 32, (y - (headCY + 36)) / 20), 0, 1);
       c = mixColor(c, hex("#FF7E82"), Math.max(blushL, blushR) * 0.46);
 
+      // Warm sunlit top-right crown rim highlight
+      const rimGlow = smoothstep(-10, -2, d) * smoothstep(465, 380, y) * smoothstep(630, 770, x);
+      c = mixColor(c, hex("#FFE8A6"), rimGlow * 0.48);
+
       c = mixColor(c, catShade, smoothstep(-10, 0, d) * 0.22);
       return c;
     },
@@ -1431,12 +1477,10 @@ function drawOrangeCat(cv: Canvas): void {
   });
 
   // 5. Cat's Deeply Blissful Sleeping Face (BOTH eyes, nose, pink blep, and bubble 100% CLEAR!)
-  // Left deeply closed crescent sleeping eye
   cv.drawQuadStroke(headCX - 82, headCY + 2, headCX - 54, headCY + 26, headCX - 22, headCY + 8, 8.8, 8.8, INK, 24);
   cv.drawQuadStroke(headCX - 80, headCY + 4, headCX - 86, headCY + 13, headCX - 91, headCY + 16, 4.5, 2, INK, 8);
-  // Subtle cozy sleeping eyelid fold above each eye
   cv.drawQuadStroke(headCX - 70, headCY - 12, headCX - 54, headCY - 16, headCX - 36, headCY - 10, 3, 2.5, hex("#B85314", 0.55), 14);
-  // Right deeply closed crescent sleeping eye
+
   cv.drawQuadStroke(headCX + 22, headCY + 8, headCX + 56, headCY + 28, headCX + 86, headCY + 10, 8.8, 8.8, INK, 24);
   cv.drawQuadStroke(headCX + 84, headCY + 12, headCX + 90, headCY + 20, headCX + 95, headCY + 23, 4.5, 2, INK, 8);
   cv.drawQuadStroke(headCX + 38, headCY - 10, headCX + 56, headCY - 14, headCX + 72, headCY - 8, 3, 2.5, hex("#B85314", 0.55), 14);
@@ -1463,15 +1507,14 @@ function drawOrangeCat(cv: Canvas): void {
     strokeColor: INK,
     strokeWidth: 4.5,
   });
-  // Smiling ":3" mouth arcs sitting cleanly over the blep
   cv.drawQuadStroke(headCX - 28, headCY + 50, headCX - 14, headCY + 64, headCX, headCY + 48, 5.5, 5.5, INK, 16);
   cv.drawQuadStroke(headCX, headCY + 48, headCX + 16, headCY + 66, headCX + 32, headCY + 52, 5.5, 5.5, INK, 16);
 
-  // 6. Wind-Blown Whiskers!
-  // LEFT whiskers (facing the screaming clock): blown WILDLY rightward-and-backward in wavy arcs BELOW the left eye!
-  cv.drawQuadStroke(headCX - 94, headCY + 36, headCX - 134, headCY + 20, headCX - 112, headCY - 2, 4.5, 2.2, INK_SOFT, 20);
-  cv.drawQuadStroke(headCX - 98, headCY + 48, headCX - 142, headCY + 44, headCX - 122, headCY + 22, 4.5, 2.2, INK_SOFT, 20);
-  cv.drawQuadStroke(headCX - 92, headCY + 60, headCX - 132, headCY + 64, headCX - 116, headCY + 48, 4.2, 2.0, INK_SOFT, 20);
+  // 6. Clean Expressive Wind-Blown Whiskers!
+  // LEFT whiskers (facing the screaming clock): dynamically swept upward & wind-whipped cleanly outside the cheek!
+  cv.drawQuadStroke(headCX - 94, headCY + 34, headCX - 134, headCY + 16, headCX - 152, headCY - 10, 4.5, 2.0, INK_SOFT, 20);
+  cv.drawQuadStroke(headCX - 98, headCY + 48, headCX - 140, headCY + 40, headCX - 158, headCY + 20, 4.5, 2.0, INK_SOFT, 20);
+  cv.drawQuadStroke(headCX - 90, headCY + 60, headCX - 130, headCY + 62, headCX - 146, headCY + 50, 4.0, 1.8, INK_SOFT, 20);
   // RIGHT whiskers: peacefully drooping in total calm
   cv.drawQuadStroke(headCX + 86, headCY + 34, headCX + 126, headCY + 36, headCX + 162, headCY + 48, 4.5, 2, INK_SOFT, 20);
   cv.drawQuadStroke(headCX + 88, headCY + 48, headCX + 124, headCY + 56, headCX + 156, headCY + 70, 4.2, 2, INK_SOFT, 20);
@@ -1508,6 +1551,8 @@ function drawOrangeCat(cv: Canvas): void {
       if (tipDist < 48) {
         c = mixColor(c, catCream, smoothstep(48, 26, tipDist));
       }
+      const rimGlow = smoothstep(-10, -2, d) * smoothstep(460, 340, y);
+      c = mixColor(c, hex("#FFE8A6"), rimGlow * 0.45);
       c = mixColor(c, catShade, smoothstep(-12, 0, d) * 0.25);
       return c;
     },
@@ -1515,14 +1560,27 @@ function drawOrangeCat(cv: Canvas): void {
     strokeWidth: 7,
   });
 
-  // 8. Cat's Cozy Tucked Chin Paw (resting peacefully on pillow right under chin)
-  cv.drawSDF([578, 616, 725, 718], (x, y) => sdEllipse(x, y, 650, 668, 56, 35, 0.08), {
-    fill: (x, y) => mixColor(catBase, catCream, smoothstep(672, 612, x)),
+  // 8. Cat's Cozy Tucked Chin Paw (warm sculptural marmalade-to-cream paw with soft toes & shadow)
+  cv.drawSDF([586, 672, 718, 722], (x, y) => sdEllipse(x, y, 650, 696, 54, 16, 0.06), {
+    fill: (x, y, d) => rgb(115, 48, 12, smoothstep(6, -14, d) * 0.38),
+    aa: 8,
+  });
+  cv.drawSDF([578, 616, 725, 718], (x, y) => {
+    const base = sdEllipse(x, y, 652, 668, 54, 34, 0.08);
+    const t1 = sdCircle(x, y, 608, 664, 16);
+    const t2 = sdCircle(x, y, 622, 678, 16);
+    return smin(base, smin(t1, t2, 6), 10);
+  }, {
+    fill: (x, y, d) => {
+      let c = mixColor(catBase, catCream, smoothstep(668, 608, x));
+      c = mixColor(c, catShade, smoothstep(-10, 0, d) * 0.24);
+      return c;
+    },
     strokeColor: INK,
     strokeWidth: 6,
   });
-  cv.drawQuadStroke(614, 670, 622, 678, 632, 684, 4, 3, INK, 8);
-  cv.drawQuadStroke(634, 678, 642, 686, 652, 690, 4, 3, INK, 8);
+  cv.drawQuadStroke(612, 668, 620, 676, 630, 682, 4, 2.8, INK, 8);
+  cv.drawQuadStroke(632, 678, 640, 686, 650, 690, 4, 2.8, INK, 8);
 
   // 9. Giant Glossy Iridescent Sleep Bubble Inflating from Cat's Left Nostril (CLEAR of pink blep!)
   const bubX = headCX - 48;
@@ -1590,8 +1648,8 @@ function drawDreamCloud(cv: Canvas): void {
   });
 
   // Cute blissful little golden fish inside the dream cloud (zero text!)
-  const fx = 856;
-  const fy = 182;
+  const fx = 860;
+  const fy = 184;
   cv.drawPolygon(
     [
       [fx + 28, fy],
@@ -1625,6 +1683,15 @@ function drawDreamCloud(cv: Canvas): void {
   });
   cv.drawQuadStroke(fx - 24, fy - 4, fx - 18, fy - 10, fx - 12, fy - 4, 3.5, 3.5, INK_SOFT, 8);
   cv.drawQuadStroke(fx - 28, fy + 6, fx - 22, fy + 11, fx - 16, fy + 7, 3, 3, INK_SOFT, 8);
+
+  // Two cute tiny rising water bubbles inside the dream cloud beside the fish!
+  for (const [bx, by, br] of [[fx - 52, fy - 14, 7.5], [fx - 64, fy - 32, 5.2]] as [number, number, number][]) {
+    cv.drawSDF([bx - br - 4, by - br - 4, bx + br + 4, by + br + 4], (x, y) => sdCircle(x, y, bx, by, br), {
+      fill: () => hex("#BEEFFF", 0.72),
+      strokeColor: hex("#6DA9C7", 0.9),
+      strokeWidth: 2.5,
+    });
+  }
 }
 
 // ============================================================================
